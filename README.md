@@ -238,7 +238,7 @@ Once configured, you can interact with Invoice Ninja using natural language:
 
 ```bash
 # Clone the repository
-git clone https://github.com/YOUR_USERNAME/invoiceninja-mcp.git
+git clone https://github.com/ambaloo/invoiceninja-mcp.git
 cd invoiceninja-mcp
 
 # Install dependencies
@@ -327,3 +327,7 @@ MIT License - see [LICENSE](LICENSE) file for details.
 - [Invoice Ninja](https://invoiceninja.com/) - The invoicing platform
 - [Model Context Protocol](https://modelcontextprotocol.io/) - The MCP standard
 - [Anthropic](https://anthropic.com/) - MCP SDK and Claude
+
+---
+
+Built with [Claude Code](https://claude.ai/code)
