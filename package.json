@@ -1,0 +1,62 @@
+{
+  "name": "invoiceninja-mcp",
+  "version": "1.0.0",
+  "description": "MCP server for Invoice Ninja v5 API - manage clients, invoices, quotes, and time tracking via AI assistants",
+  "type": "module",
+  "main": "./build/index.js",
+  "bin": {
+    "invoiceninja-mcp": "./build/index.js"
+  },
+  "scripts": {
+    "build": "tsc && chmod +x build/index.js",
+    "start": "node build/index.js",
+    "dev": "tsx src/index.ts",
+    "prepublishOnly": "npm run build"
+  },
+  "files": [
+    "build",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ambaloo/invoiceninja-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ambaloo/invoiceninja-mcp/issues"
+  },
+  "homepage": "https://github.com/ambaloo/invoiceninja-mcp#readme",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0",
+    "tsx": "^4.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "invoiceninja",
+    "invoice-ninja",
+    "invoice",
+    "invoicing",
+    "billing",
+    "quotes",
+    "payments",
+    "time-tracking",
+    "claude",
+    "ai",
+    "llm",
+    "automation",
+    "api",
+    "accounting"
+  ],
+  "author": "ambaloo <aminebaloo@protonmail.com",
+  "license": "MIT"
+}
