@@ -1,7 +1,12 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { InvoiceNinjaClient } from "../client.js";
-import { LineItemSchema } from "../schemas/common.js";
+import {
+  LineItemSchema,
+  QUOTE_STATUS_LABELS,
+  statusLabel,
+  extractPagination,
+} from "../schemas/common.js";
 
 export function registerQuoteTools(server: McpServer, client: InvoiceNinjaClient) {
   // List quotes
@@ -13,7 +18,7 @@ export function registerQuoteTools(server: McpServer, client: InvoiceNinjaClient
       page: z.number().min(1).default(1).describe("Page number"),
       client_id: z.string().optional().describe("Filter by client ID"),
       status: z
-        .enum(["draft", "sent", "approved", "converted", "expired"])
+        .enum(["all", "draft", "sent", "approved", "converted", "expired", "upcoming"])
         .optional()
         .describe("Filter by status"),
     },
@@ -22,7 +27,8 @@ export function registerQuoteTools(server: McpServer, client: InvoiceNinjaClient
       query.set("per_page", String(params.per_page));
       query.set("page", String(params.page));
       if (params.client_id) query.set("client_id", params.client_id);
-      if (params.status) query.set("status", params.status);
+      // Invoice Ninja v5 filters quotes via the `client_status` query param, not `status`.
+      if (params.status) query.set("client_status", params.status);
 
       const data = await client.get<{
         data: Array<{
@@ -34,6 +40,7 @@ export function registerQuoteTools(server: McpServer, client: InvoiceNinjaClient
           date: string;
           valid_until: string;
         }>;
+        meta?: unknown;
       }>(`/quotes?${query}`);
 
       const quotes = data.data.map((q) => ({
@@ -42,6 +49,7 @@ export function registerQuoteTools(server: McpServer, client: InvoiceNinjaClient
         client_id: q.client_id,
         amount: q.amount,
         status_id: q.status_id,
+        status: statusLabel(QUOTE_STATUS_LABELS, q.status_id),
         date: q.date,
         valid_until: q.valid_until,
       }));
@@ -50,7 +58,11 @@ export function registerQuoteTools(server: McpServer, client: InvoiceNinjaClient
         content: [
           {
             type: "text",
-            text: JSON.stringify({ quotes, count: quotes.length }, null, 2),
+            text: JSON.stringify(
+              { quotes, count: quotes.length, pagination: extractPagination(data.meta) },
+              null,
+              2
+            ),
           },
         ],
       };
@@ -207,7 +219,7 @@ export function registerQuoteTools(server: McpServer, client: InvoiceNinjaClient
   // Delete quote
   server.tool(
     "delete_quote",
-    "Delete a quote permanently",
+    "Delete a quote (soft delete; can be restored from the Invoice Ninja UI)",
     {
       quote_id: z.string().describe("Quote ID (hashed string)"),
     },
@@ -220,7 +232,7 @@ export function registerQuoteTools(server: McpServer, client: InvoiceNinjaClient
             text: JSON.stringify(
               {
                 success: true,
-                message: `Quote ${quote_id} deleted successfully`,
+                message: `Quote ${quote_id} deleted (soft delete; restorable)`,
               },
               null,
               2

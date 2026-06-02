@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { InvoiceNinjaClient } from "../client.js";
-import { ContactSchema } from "../schemas/common.js";
+import { ContactSchema, extractPagination } from "../schemas/common.js";
 
 export function registerClientTools(server: McpServer, client: InvoiceNinjaClient) {
   // List clients
@@ -19,9 +19,10 @@ export function registerClientTools(server: McpServer, client: InvoiceNinjaClien
       query.set("page", String(params.page));
       if (params.filter) query.set("filter", params.filter);
 
-      const data = await client.get<{ data: Array<{ id: string; name: string; contacts: Array<{ email: string }> }> }>(
-        `/clients?${query}`
-      );
+      const data = await client.get<{
+        data: Array<{ id: string; name: string; contacts: Array<{ email: string }> }>;
+        meta?: unknown;
+      }>(`/clients?${query}`);
 
       // Format output for readability
       const clients = data.data.map((c) => ({
@@ -34,7 +35,11 @@ export function registerClientTools(server: McpServer, client: InvoiceNinjaClien
         content: [
           {
             type: "text",
-            text: JSON.stringify({ clients, count: clients.length }, null, 2),
+            text: JSON.stringify(
+              { clients, count: clients.length, pagination: extractPagination(data.meta) },
+              null,
+              2
+            ),
           },
         ],
       };
@@ -130,7 +135,7 @@ export function registerClientTools(server: McpServer, client: InvoiceNinjaClien
   // Delete client
   server.tool(
     "delete_client",
-    "Delete a client permanently",
+    "Delete a client (soft delete; can be restored from the Invoice Ninja UI)",
     {
       client_id: z.string().describe("Client ID (hashed string)"),
     },
@@ -143,7 +148,7 @@ export function registerClientTools(server: McpServer, client: InvoiceNinjaClien
             text: JSON.stringify(
               {
                 success: true,
-                message: `Client ${client_id} deleted successfully`,
+                message: `Client ${client_id} deleted (soft delete; restorable)`,
               },
               null,
               2

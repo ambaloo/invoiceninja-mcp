@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { InvoiceNinjaClient } from "../client.js";
+import { extractPagination } from "../schemas/common.js";
 
 export function registerTaskTools(server: McpServer, client: InvoiceNinjaClient) {
   // List tasks
@@ -13,9 +14,9 @@ export function registerTaskTools(server: McpServer, client: InvoiceNinjaClient)
       client_id: z.string().optional().describe("Filter by client ID"),
       project_id: z.string().optional().describe("Filter by project ID"),
       status: z
-        .enum(["logged", "running", "invoiced"])
+        .enum(["all", "invoiced", "uninvoiced", "is_running"])
         .optional()
-        .describe("Filter by status"),
+        .describe("Filter by invoicing status"),
     },
     async (params) => {
       const query = new URLSearchParams();
@@ -23,7 +24,8 @@ export function registerTaskTools(server: McpServer, client: InvoiceNinjaClient)
       query.set("page", String(params.page));
       if (params.client_id) query.set("client_id", params.client_id);
       if (params.project_id) query.set("project_id", params.project_id);
-      if (params.status) query.set("status", params.status);
+      // Invoice Ninja v5 filters tasks via the `client_status` query param, not `status`.
+      if (params.status) query.set("client_status", params.status);
 
       const data = await client.get<{
         data: Array<{
@@ -38,6 +40,7 @@ export function registerTaskTools(server: McpServer, client: InvoiceNinjaClient)
           time_log: string;
           calculated_hours: number;
         }>;
+        meta?: unknown;
       }>(`/tasks?${query}`);
 
       const tasks = data.data.map((t) => ({
@@ -56,7 +59,11 @@ export function registerTaskTools(server: McpServer, client: InvoiceNinjaClient)
         content: [
           {
             type: "text",
-            text: JSON.stringify({ tasks, count: tasks.length }, null, 2),
+            text: JSON.stringify(
+              { tasks, count: tasks.length, pagination: extractPagination(data.meta) },
+              null,
+              2
+            ),
           },
         ],
       };

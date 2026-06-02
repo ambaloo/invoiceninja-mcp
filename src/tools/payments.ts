@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { InvoiceNinjaClient } from "../client.js";
+import { extractPagination } from "../schemas/common.js";
 
 export function registerPaymentTools(server: McpServer, client: InvoiceNinjaClient) {
   // List payments
@@ -27,6 +28,7 @@ export function registerPaymentTools(server: McpServer, client: InvoiceNinjaClie
           date: string;
           transaction_reference: string;
         }>;
+        meta?: unknown;
       }>(`/payments?${query}`);
 
       const payments = data.data.map((p) => ({
@@ -42,7 +44,11 @@ export function registerPaymentTools(server: McpServer, client: InvoiceNinjaClie
         content: [
           {
             type: "text",
-            text: JSON.stringify({ payments, count: payments.length }, null, 2),
+            text: JSON.stringify(
+              { payments, count: payments.length, pagination: extractPagination(data.meta) },
+              null,
+              2
+            ),
           },
         ],
       };
@@ -86,6 +92,7 @@ export function registerPaymentTools(server: McpServer, client: InvoiceNinjaClie
           notes: string;
           cost: number;
         }>;
+        meta?: unknown;
       }>(`/products?${query}`);
 
       const products = data.data.map((p) => ({
@@ -99,7 +106,11 @@ export function registerPaymentTools(server: McpServer, client: InvoiceNinjaClie
         content: [
           {
             type: "text",
-            text: JSON.stringify({ products, count: products.length }, null, 2),
+            text: JSON.stringify(
+              { products, count: products.length, pagination: extractPagination(data.meta) },
+              null,
+              2
+            ),
           },
         ],
       };

@@ -1,7 +1,12 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { InvoiceNinjaClient } from "../client.js";
-import { LineItemSchema } from "../schemas/common.js";
+import {
+  LineItemSchema,
+  INVOICE_STATUS_LABELS,
+  statusLabel,
+  extractPagination,
+} from "../schemas/common.js";
 
 export function registerInvoiceTools(server: McpServer, client: InvoiceNinjaClient) {
   // List invoices
@@ -13,16 +18,20 @@ export function registerInvoiceTools(server: McpServer, client: InvoiceNinjaClie
       page: z.number().min(1).default(1).describe("Page number"),
       client_id: z.string().optional().describe("Filter by client ID"),
       status: z
-        .enum(["draft", "sent", "viewed", "partial", "paid", "cancelled"])
+        .enum(["all", "draft", "paid", "unpaid", "overdue", "cancelled"])
         .optional()
-        .describe("Filter by status"),
+        .describe(
+          "Filter by status. Note: 'unpaid' covers sent + partial, 'overdue' is unpaid past the due date."
+        ),
     },
     async (params) => {
       const query = new URLSearchParams();
       query.set("per_page", String(params.per_page));
       query.set("page", String(params.page));
       if (params.client_id) query.set("client_id", params.client_id);
-      if (params.status) query.set("status", params.status);
+      // Invoice Ninja v5 filters invoices via the `client_status` query param
+      // (named values), not `status`.
+      if (params.status) query.set("client_status", params.status);
 
       const data = await client.get<{
         data: Array<{
@@ -34,6 +43,7 @@ export function registerInvoiceTools(server: McpServer, client: InvoiceNinjaClie
           status_id: string;
           date: string;
         }>;
+        meta?: unknown;
       }>(`/invoices?${query}`);
 
       const invoices = data.data.map((inv) => ({
@@ -43,6 +53,7 @@ export function registerInvoiceTools(server: McpServer, client: InvoiceNinjaClie
         amount: inv.amount,
         balance: inv.balance,
         status_id: inv.status_id,
+        status: statusLabel(INVOICE_STATUS_LABELS, inv.status_id),
         date: inv.date,
       }));
 
@@ -50,7 +61,11 @@ export function registerInvoiceTools(server: McpServer, client: InvoiceNinjaClie
         content: [
           {
             type: "text",
-            text: JSON.stringify({ invoices, count: invoices.length }, null, 2),
+            text: JSON.stringify(
+              { invoices, count: invoices.length, pagination: extractPagination(data.meta) },
+              null,
+              2
+            ),
           },
         ],
       };
@@ -200,7 +215,7 @@ export function registerInvoiceTools(server: McpServer, client: InvoiceNinjaClie
         client_id: invoice.data.client_id,
         amount: paymentAmount,
         date: payment_date || new Date().toISOString().split("T")[0],
-        type_id: payment_type_id || "1", // Default to bank transfer
+        type_id: payment_type_id || "1", // Default to bank transfer (PaymentType ID 1 in v5)
         transaction_reference,
         invoices: [{ invoice_id, amount: paymentAmount }],
       };
@@ -230,7 +245,7 @@ export function registerInvoiceTools(server: McpServer, client: InvoiceNinjaClie
   // Delete invoice
   server.tool(
     "delete_invoice",
-    "Delete an invoice permanently",
+    "Delete an invoice (soft delete; can be restored from the Invoice Ninja UI)",
     {
       invoice_id: z.string().describe("Invoice ID (hashed string)"),
     },
@@ -243,7 +258,7 @@ export function registerInvoiceTools(server: McpServer, client: InvoiceNinjaClie
             text: JSON.stringify(
               {
                 success: true,
-                message: `Invoice ${invoice_id} deleted successfully`,
+                message: `Invoice ${invoice_id} deleted (soft delete; restorable)`,
               },
               null,
               2
