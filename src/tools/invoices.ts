@@ -141,8 +141,20 @@ export function registerInvoiceTools(server: McpServer, client: InvoiceNinjaClie
         .describe("Email template to use"),
     },
     async ({ invoice_id, template }) => {
-      const body = template ? { template } : {};
-      await client.post(`/invoices/${invoice_id}/email`, body);
+      // Invoice Ninja v5 has no POST /invoices/{id}/email route. The documented
+      // way to email an entity is POST /api/v1/emails with entity/entity_id/template.
+      const templateMap: Record<string, string> = {
+        initial: "email_template_invoice",
+        reminder1: "email_template_reminder1",
+        reminder2: "email_template_reminder2",
+        reminder3: "email_template_reminder3",
+        custom1: "email_template_custom1",
+      };
+      await client.post("/emails", {
+        entity: "invoice",
+        entity_id: invoice_id,
+        template: templateMap[template ?? "initial"],
+      });
       return {
         content: [
           {
@@ -169,9 +181,10 @@ export function registerInvoiceTools(server: McpServer, client: InvoiceNinjaClie
       invoice_id: z.string().describe("Invoice ID (hashed string)"),
     },
     async ({ invoice_id }) => {
-      const data = await client.put<{ data: { id: string; status_id: string } }>(
-        `/invoices/${invoice_id}?mark_sent=true`,
-        {}
+      // Marking sent is an action route (GET /invoices/{id}/mark_sent), not a query
+      // flag on update — ?mark_sent=true only tells update() to skip events.
+      const data = await client.get<{ data: { id: string; status_id: string } }>(
+        `/invoices/${invoice_id}/mark_sent`
       );
       return {
         content: [

@@ -133,7 +133,12 @@ export function registerQuoteTools(server: McpServer, client: InvoiceNinjaClient
       quote_id: z.string().describe("Quote ID (hashed string)"),
     },
     async ({ quote_id }) => {
-      await client.post(`/quotes/${quote_id}/email`, {});
+      // Use the documented POST /api/v1/emails endpoint (no /quotes/{id}/email route exists).
+      await client.post("/emails", {
+        entity: "quote",
+        entity_id: quote_id,
+        template: "email_template_quote",
+      });
       return {
         content: [
           {
@@ -160,9 +165,10 @@ export function registerQuoteTools(server: McpServer, client: InvoiceNinjaClient
       quote_id: z.string().describe("Quote ID (hashed string)"),
     },
     async ({ quote_id }) => {
-      const data = await client.post<{
+      // Convert is a GET action route in v5 (not POST /quotes/{id}/convert).
+      const data = await client.get<{
         data: { id: string; number: string; amount: number };
-      }>(`/quotes/${quote_id}/convert`, {});
+      }>(`/quotes/${quote_id}/convert_to_invoice`);
 
       return {
         content: [
@@ -193,9 +199,9 @@ export function registerQuoteTools(server: McpServer, client: InvoiceNinjaClient
       quote_id: z.string().describe("Quote ID (hashed string)"),
     },
     async ({ quote_id }) => {
-      const data = await client.put<{ data: { id: string; status_id: string } }>(
-        `/quotes/${quote_id}?approve=true`,
-        {}
+      // Approve is a GET action route in v5; there is no ?approve=true query flag.
+      const data = await client.get<{ data: { id: string; status_id: string } }>(
+        `/quotes/${quote_id}/approve`
       );
       return {
         content: [
