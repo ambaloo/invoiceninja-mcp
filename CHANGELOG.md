@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Email / mark-sent / approve / convert tools used non-existent routes.** These
+  hit endpoints that don't exist in the Invoice Ninja v5 API and failed with
+  `404 Method not supported for this route`:
+  - `send_invoice_email` / `send_quote_email` posted to `/invoices/{id}/email` and
+    `/quotes/{id}/email`. v5 has no such routes — now uses the documented
+    `POST /api/v1/emails` (`entity` / `entity_id` / `template`).
+  - `mark_invoice_sent` used `PUT /invoices/{id}?mark_sent=true`, which only tells
+    `update()` to skip events and never actually marks the invoice sent. Now uses
+    the action route `GET /invoices/{id}/mark_sent`.
+  - `approve_quote` used `PUT /quotes/{id}?approve=true` (no such query flag). Now
+    uses `GET /quotes/{id}/approve`.
+  - `convert_quote_to_invoice` used `POST /quotes/{id}/convert`. The action route is
+    a GET — now uses `GET /quotes/{id}/convert_to_invoice`.
 - **Status filters on list endpoints were silently ignored.** `list_invoices`,
   `list_quotes`, and `list_tasks` sent a `status` query param, but Invoice Ninja v5
   filters these via `client_status`, so the API ignored the filter and returned
